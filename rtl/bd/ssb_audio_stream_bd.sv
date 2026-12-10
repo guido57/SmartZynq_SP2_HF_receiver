@@ -2,8 +2,8 @@
 // read32 snapshots remain independent. Opening the stream flushes stale data.
 module ssb_audio_stream_bd(
  input wire clk128,bus_clk,locked,
- input wire audio_valid,lsb_mode,
- input wire signed [23:0] usb_audio,lsb_audio,
+ input wire audio_valid,
+ input wire signed [15:0] audio_out,
  input wire stream_open,rden,
  output reg [7:0] data=0,
  output wire empty,
@@ -12,10 +12,6 @@ module ssb_audio_stream_bd(
  (* ASYNC_REG="TRUE" *) reg sopen_meta=0,sopen_sync=0;
  always @(posedge clk128)begin sopen_meta<=stream_open;sopen_sync<=sopen_meta;end
  wire reset_fifo=!locked || !sopen_sync;
- wire signed [23:0] selected=lsb_mode?lsb_audio:usb_audio;
- // Fixed gain of eight; full-scale RF is about -0.6 dBFS after CIC scaling.
- wire signed [15:0] pcm=(selected>4095)?16'sh7fff:
-                         (selected< -4096)?16'sh8000:{selected[12:0],3'b0};
  wire [15:0] fifo_data;
  wire full,fifo_empty,wr_busy,rd_busy;
  reg high_byte=0;
@@ -30,7 +26,7 @@ module ssb_audio_stream_bd(
  .CDC_SYNC_STAGES(2),.DOUT_RESET_VALUE("0"),.ECC_MODE("no_ecc"),.USE_ADV_FEATURES("0000"),
  .WR_DATA_COUNT_WIDTH(11),.RD_DATA_COUNT_WIDTH(11)) samples(
  .rst(reset_fifo),.wr_clk(clk128),.wr_en(audio_valid && sopen_sync && !full && !wr_busy),
- .din(pcm),.full(full),.wr_rst_busy(wr_busy),.rd_clk(bus_clk),.rd_en(pop),
+ .din(audio_out),.full(full),.wr_rst_busy(wr_busy),.rd_clk(bus_clk),.rd_en(pop),
  .dout(fifo_data),.empty(fifo_empty),.rd_rst_busy(rd_busy),
  .sleep(1'b0),.injectsbiterr(1'b0),.injectdbiterr(1'b0));
  always @(posedge bus_clk)begin

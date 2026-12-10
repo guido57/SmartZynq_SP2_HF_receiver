@@ -1,12 +1,17 @@
 // Finite raw or I/Q snapshot. I and Q occupy separate signed 32-bit words.
-module ssb_snapshot_bd #(parameter AW=12,parameter SETTLE_IQ=64,parameter SETTLE_AUDIO=192)(
+
+module ssb_snapshot_bd #(
+    parameter AW=12,           // Buffer address width | Capture depth is 2^AW samples; 12 means 4096
+    parameter SETTLE_IQ=64,    // I/Q settling samples | Number of I/Q samples discarded before capture
+    parameter SETTLE_AUDIO=192 // Audio settling samples | Number of audio samples discarded before capture
+)(
  input wire clk128,bus_clk,locked,stream_open,capture_open,iq_mode,rden,
  input wire signed [13:0] selected_sample,
  input wire selected_valid,
  input wire signed [23:0] ddc_i,ddc_q,
  input wire ddc_valid,
- input wire audio_enable,lsb_mode,audio_valid,pair_mode,
- input wire signed [23:0] usb_audio,lsb_audio,
+ input wire audio_enable,audio_valid,pair_mode,
+ input wire signed [15:0] audio_out,
  output wire [31:0] data,
  output wire empty,eof
 );
@@ -25,8 +30,7 @@ module ssb_snapshot_bd #(parameter AW=12,parameter SETTLE_IQ=64,parameter SETTLE
     if(settle<(iq_mode?(audio_enable?SETTLE_AUDIO:SETTLE_IQ):256)) settle<=settle+1'b1;
     else begin
      if(audio_enable)begin
-      if(lsb_mode)memory_i[wrptr]<={{8{lsb_audio[23]}},lsb_audio};
-      else memory_i[wrptr]<={{8{usb_audio[23]}},usb_audio};
+      memory_i[wrptr]<={{16{audio_out[15]}},audio_out};
      end else if(iq_mode) begin
       memory_i[wrptr]<={{8{ddc_i[23]}},ddc_i};
       memory_q[wrptr]<={{8{ddc_q[23]}},ddc_q};

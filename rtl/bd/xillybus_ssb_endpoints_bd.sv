@@ -110,8 +110,13 @@ module xillybus_ssb_endpoints_bd(
  output wire host_interrupt,
  output wire user_r_read_32_rden,
  output wire user_r_read_32_open,
- output reg [99:0] receiver_config={2'b00,48'd4398046511104,48'd4398046511104,2'b00},
+ output reg [111:0] receiver_config={12'b0,2'b00,48'd4398046511104,48'd4398046511104,2'b00},
  output reg config_toggle=0,
+ input wire [2:0] clip_flags,
+ output reg clip_count_req=0,
+ output reg [1:0] clip_count_select=0,
+ input wire clip_count_ack,
+ input wire [47:0] clip_count_snapshot,
  output reg [236:0] ft8_symbols=237'h0ae10b50084c130e2cb28b99104cae10ba13850c341f79459959cb0ae10b,
  output reg ft8_commit=0,
  input wire ft8_ack,
@@ -281,6 +286,9 @@ module xillybus_ssb_endpoints_bd(
    reg [1:0] shadow_mode=0;
    reg [47:0] shadow_tune=48'd4398046511104;
    reg [47:0] shadow_sim=48'd4398046511104;
+ reg [3:0] shadow_pre_gain=0,shadow_post_gain=0,shadow_audio_gain=0;
+ (* ASYNC_REG="TRUE" *) reg [2:0] clip_meta=0,clip_sync=0;
+   (* ASYNC_REG="TRUE" *) reg clip_count_ack_meta=0,clip_count_ack_sync=0;
    always @(posedge bus_clk) begin
     if(user_w_mem_8_wren) begin
      demoarray[user_mem_8_addr]<=user_w_mem_8_data;
@@ -292,7 +300,13 @@ module xillybus_ssb_endpoints_bd(
       end
       0: shadow_flags[0]<=user_w_mem_8_data[0];
       1: shadow_mode<=user_w_mem_8_data[1:0];
-      2: begin receiver_config<={shadow_mode,shadow_sim,shadow_tune,(|shadow_mode),shadow_flags[0]};config_toggle<=~config_toggle;end
+      2: begin receiver_config<={shadow_audio_gain,shadow_post_gain,shadow_pre_gain,shadow_mode,shadow_sim,shadow_tune,(|shadow_mode),shadow_flags[0]};config_toggle<=~config_toggle;end
+      21: shadow_pre_gain<=user_w_mem_8_data[3:0];
+      22: shadow_post_gain<=user_w_mem_8_data[3:0];
+      23: shadow_audio_gain<=user_w_mem_8_data[3:0];
+      25: if(clip_count_ack_sync==clip_count_req) begin
+       clip_count_select<=user_w_mem_8_data[1:0];clip_count_req<=~clip_count_req;
+      end
       default: begin
        if(user_mem_8_addr>=4 && user_mem_8_addr<10)
         shadow_tune[(user_mem_8_addr-4)*8 +: 8]<=user_w_mem_8_data;
@@ -306,19 +320,28 @@ module xillybus_ssb_endpoints_bd(
       0:mem_8_data_reg<={7'b0,receiver_config[0]};
       1:mem_8_data_reg<={6'b0,receiver_config[99:98]};
       2:mem_8_data_reg<={7'b0,config_toggle};
-      3:mem_8_data_reg<=8'hd3;
+      3:mem_8_data_reg<=8'hd6;
+      21:mem_8_data_reg<={4'b0,receiver_config[103:100]};
+      22:mem_8_data_reg<={4'b0,receiver_config[107:104]};
+      23:mem_8_data_reg<={4'b0,receiver_config[111:108]};
+      24:mem_8_data_reg<={3'b0,clip_count_ack_sync,clip_count_req,clip_sync};
+      25:mem_8_data_reg<={6'b0,clip_count_select};
       17:mem_8_data_reg<={3'b0,ft8_index};
       18:mem_8_data_reg<=ft8_index<30 ? ft8_shadow[ft8_index*8 +: 8] : 8'b0;
       19:mem_8_data_reg<={6'b0,ft8_ack_sync,ft8_commit};
       20:mem_8_data_reg<=8'hf8;
       16:mem_8_data_reg<={7'b0,audio_overflow_sync};
       default:begin
-       if(user_mem_8_addr>=4 && user_mem_8_addr<16)
+       if(user_mem_8_addr>=26 && user_mem_8_addr<32)
+        mem_8_data_reg<=clip_count_snapshot[(user_mem_8_addr-26)*8 +: 8];
+       else if(user_mem_8_addr>=4 && user_mem_8_addr<16)
         mem_8_data_reg<=receiver_config[2+(user_mem_8_addr-4)*8 +: 8];
        else mem_8_data_reg<=demoarray[user_mem_8_addr];
       end
      endcase
     end
+   clip_meta<=clip_flags;clip_sync<=clip_meta;
+   clip_count_ack_meta<=clip_count_ack;clip_count_ack_sync<=clip_count_ack_meta;
    end
 
    assign  user_r_mem_8_empty = 0;

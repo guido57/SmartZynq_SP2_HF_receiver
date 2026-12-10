@@ -25,6 +25,7 @@ module ft8_virtual_rf_tunable #(
     logic [47:0] base_phase_increment;
     logic [47:0] phase_increment = 0;
     logic [47:0] tone_offset = 0;
+    logic [2:0] tone_reg = 0;
     logic [63:0] base_phase_numerator;
     logic [236:0] symbols_latched = '0;
     // Fixed production widths avoid module-reference parser ambiguity in IP Integrator.
@@ -49,7 +50,8 @@ module ft8_virtual_rf_tunable #(
     // Pipeline the programmable tone mux, offset and NCO increment. Symbols
     // change every 160 ms; the fixed two-clock latency is only 15.625 ns.
     always @(posedge clk128) begin
-        case (current_tone)
+        tone_reg <= current_tone;
+        case (tone_reg)
             0: tone_offset <= 48'd0;
             1: tone_offset <= 48'd27487791;
             2: tone_offset <= 48'd54975582;

@@ -15,7 +15,7 @@ The receiver uses two readily available boards:
 - a HelloFPGA **SmartZynq SP2** for FPGA DSP, Linux control plane, HDMI display and Ethernet connection
 - and an **AD9248-65** dual 14-bit ADC board, which is the acquisition front end
 
-The FPGA generates the 64 MHz sampling clock and receives the ADC's parallel CMOS data through J6. It turns one digitized RF or IF stream into a tuned complex channel today; the longer-term architecture is to create several independent receive slices from that same sampled input.
+The FPGA generates the 64 MHz sampling clock and receives the ADC's parallel CMOS data through J6. The maintained receiver creates sixteen independently tuned receive channels from the same sampled RF or IF input, with shared filtering and SSB demodulation, tagged audio, snapshots and a panadapter.
 
 ![Receiver signal path](docs/images/block-diagram.png)
 
@@ -57,22 +57,49 @@ Just in case you want to build or customize an image, for operating details see:
 
 ## Vivado projects
 
-| Vivado Project | Purpose |
+| Vivado Project | Purpose and PS-side software |
 | :--- | :--- |
-| [`board_test`](vivado/projects/board_test/) | Minimal vendor-compatible board and Xillinux test. |
-| [`adc_simulator`](vivado/projects/adc_simulator/) | Simulated or external AD9248 capture path. |
-| [`hf_ssb_receiver`](vivado/projects/hf_ssb_receiver/) | 64 MS/s DDC, sharp channel filter, USB/LSB demodulation, PCM audio and PS-controlled FT8 simulator. |
+| [`board_test`](vivado/projects/board_test/) | Vendor Xillinux/Xillybus board smoke test; includes PS-side checks. |
+| [`adc_simulator`](vivado/projects/adc_simulator/) | Simulated/external ADC capture; use the PS `adc_monitor.py` utility. |
+| [`hf_ssb_receiver_16ch_pan`](vivado/projects/hf_ssb_receiver_16ch_pan/) | Sixteen-channel receiver; use the PS `receiver_web_16ch.py` application and backend. |
 
-Each project has its own `create_project.tcl`, `open_block_design.tcl`, and `build.tcl`. Generated Vivado projects live below that project's `project/` directory and are ignored by Git.
+These are the three maintained Vivado projects. Their PS-side utilities are in
+the companion [`sz_hf_rx`](https://github.com/guido57/sz_hf_rx) repository;
+each project README gives the matching command. Generated Vivado workspaces
+live below each project's `project/` directory and are ignored by Git.
+
+## Build from a clean checkout
+
+Use Linux with AMD Vivado **2026.1**, device support and a suitable license for
+**xc7z020clg484-1**. Source your installation's `settings64.sh` so `vivado` is
+on `PATH`. Python 3 is needed by the vector generators and deployment tools;
+the DSP vector generators also require NumPy (`python3 -m pip install numpy`).
+The vendor Xillinux platform, proprietary EDIF cores, managed VGA IP, RTL,
+filter coefficients and constraints are bundled in this repository. Preserve
+the vendor notices; no local Vivado workspace is needed to create the design.
+
+```bash
+git clone https://github.com/guido57/SmartZynq_SP2_HF_receiver.git
+cd SmartZynq_SP2_HF_receiver
+vivado -mode batch -source vivado/projects/hf_ssb_receiver_16ch_pan/create_project.tcl
+vivado -mode batch -source vivado/projects/hf_ssb_receiver_16ch_pan/build.tcl
+```
+
+See the [receiver project guide](vivado/projects/hf_ssb_receiver_16ch_pan/README.md)
+for generated paths, timing checks and Linux application startup, and
+[deployment](docs/deployment.md) before programming the board. The older SD
+image above demonstrates the earlier FT8 design; it does not install the new
+sixteen-channel receiver. Build and deploy that bitstream and use the matching
+software from the companion repository for the current receiver.
 
 ## Documentation
 
 - [PS–PL interface specification](docs/ps_pl_interface.md)
 - [Documentation ownership and test records](docs/documentation-map.md)
-- [Receiver operation (software repository)](https://github.com/guido57/sz_hf_rx/blob/main/docs/receiver.md)
+- [PS software and receiver operation](https://github.com/guido57/sz_hf_rx/blob/main/README.md)
 - [Build, SD deployment and JTAG programming](docs/deployment.md)
 - [Design and verification notes](docs/development.md)
 - [JTAG reconfiguration lifecycle](docs/jtag-reconfiguration.md)
 - [Project map](vivado/projects/README.md)
 
-Earlier experimental projects, intermediate build notes and superseded guides are retained under [`archive/docs/`](archive/docs/). They are historical reference material, not instructions for the current three supported projects.
+Earlier project variants are retained under [`archive/vivado_projects/`](archive/vivado_projects/) for reference. They are not build instructions for the three maintained projects above.

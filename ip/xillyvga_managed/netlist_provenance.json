@@ -1,0 +1,58 @@
+{
+  "source": "vendor/xillinux-eval-SmartZynq-SP2-1.0b/cores/xillyvga_core.edf",
+  "source_sha256": "3ff8b03cb4171251f5ca2f87fde0fb66c157186785b36c86f905b50c18cededb",
+  "exposed_fifo_ports": [
+    [
+      "rst",
+      1,
+      "INPUT"
+    ],
+    [
+      "wr_clk",
+      1,
+      "INPUT"
+    ],
+    [
+      "rd_clk",
+      1,
+      "INPUT"
+    ],
+    [
+      "wr_en",
+      1,
+      "INPUT"
+    ],
+    [
+      "rd_en",
+      1,
+      "INPUT"
+    ],
+    [
+      "full",
+      1,
+      "OUTPUT"
+    ],
+    [
+      "empty",
+      1,
+      "OUTPUT"
+    ],
+    [
+      "prog_full",
+      1,
+      "OUTPUT"
+    ],
+    [
+      "din",
+      36,
+      "INPUT"
+    ],
+    [
+      "dout",
+      36,
+      "OUTPUT"
+    ]
+  ],
+  "rewired_pin_references": 68,
+  "remaining_logic_and_nets_identical": true
+}

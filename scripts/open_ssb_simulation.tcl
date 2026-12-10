@@ -11,7 +11,7 @@ set_property xsim.simulate.runtime {0 ns} [get_filesets sim_1]
 update_compile_order -fileset sim_1
 launch_simulation -simset sim_1 -mode behavioral
 create_wave_config
-foreach name {ddc_i ddc_q usb_audio lsb_audio} {
+foreach name {ddc_i ddc_q audio_out} {
  set w [add_wave -radix dec /tb_ssb_receiver/dut/$name]
  set_property HEIGHT 70 $w
 }

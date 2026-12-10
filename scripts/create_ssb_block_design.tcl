@@ -7,7 +7,7 @@ file copy "$root/vendor/xillinux-eval-SmartZynq-SP2-1.0b" $work
 file copy -force "$root/rtl/bd/xillydemo_bd_top.v" "$work/verilog/src/xillydemo.v"
 source "$work/verilog/xillydemo-vivado.tcl"
 remove_files [get_files -all *fifo_32x512.xci]
-foreach f {xillybus_ssb_endpoints_bd.sv tunable_simulator_bd.sv external_adc64_bd.sv ssb_receiver_bd.sv adc_source_control_ssb_bd.sv ssb_snapshot_bd.sv ddc_core_bd.sv ssb_demod_bd.sv ssb_audio_stream_bd.sv ddc_frontend_bd.sv shared_fir_bd.sv adc_clock_output64_bd.sv} {
+foreach f {xillybus_ssb_endpoints_bd.sv tunable_simulator_bd.sv external_adc64_bd.sv ssb_receiver_bd.sv adc_source_control_ssb_bd.sv ssb_snapshot_bd.sv ddc_core_bd.sv ssb_demod_bd.sv post_gain_clip_bd.sv audio_gain_clip_bd.sv ssb_audio_stream_bd.sv ddc_gain_frontend_bd.sv shared_fir_bd.sv adc_clock_output64_bd.sv} {
  add_files -norecurse "$root/rtl/bd/$f"
 }
 add_files -norecurse "$root/rtl/ddc/ddc_64m_to_8k.sv"
@@ -42,9 +42,10 @@ create_bd_cell -type module -reference external_adc64_bd External_ADC_input
 create_bd_cell -type hier DDC_receiver
 current_bd_instance /DDC_receiver
 create_bd_cell -type module -reference adc_source_control_ssb_bd ADC_source_switch
-create_bd_cell -type module -reference ddc_frontend_bd DDC
+create_bd_cell -type module -reference ddc_gain_frontend_bd DDC
 create_bd_cell -type module -reference shared_fir_bd Channel_filter
-create_bd_cell -type module -reference ssb_demod_bd SSB_demodulator
+source "$root/scripts/ssb_demod_hierarchy.tcl"
+create_ssb_demod_hierarchy SSB_demodulator
 create_bd_cell -type module -reference ssb_audio_stream_bd SSB_audio_stream
 create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 channel_zero
 set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {0}] [get_bd_cells channel_zero]
@@ -54,7 +55,7 @@ create_bd_cell -type module -reference ssb_snapshot_bd Snapshot_buffer
 foreach pin {clk128 bus_clk locked stream_open rden config_toggle simulated_valid external_valid} {
  create_bd_pin -dir I $pin
 }
-create_bd_pin -dir I -from 99 -to 0 receiver_config
+create_bd_pin -dir I -from 111 -to 0 receiver_config
 foreach pin {simulated_sample external_sample} {create_bd_pin -dir I -from 13 -to 0 $pin}
 foreach pin {simulator_run active_external empty eof} {create_bd_pin -dir O $pin}
 create_bd_pin -dir O -from 47 -to 0 simulator_phase
@@ -71,6 +72,9 @@ foreach pin {capture_open iq_mode selected_sample selected_valid} {
 foreach {src dst} {clk128 clk128 selected_sample sample_in selected_valid sample_valid tune_phase phase_increment_in} {
  connect_bd_net [get_bd_pins ADC_source_switch/$src] [get_bd_pins DDC/$dst]
 }
+connect_bd_net [get_bd_pins ADC_source_switch/pre_gain_shift] [get_bd_pins DDC/pre_gain_shift]
+connect_bd_net [get_bd_pins ADC_source_switch/post_gain_shift] [get_bd_pins SSB_demodulator/post_gain_shift]
+connect_bd_net [get_bd_pins ADC_source_switch/audio_gain_shift] [get_bd_pins SSB_demodulator/audio_gain_shift]
 foreach {src dst} {i_out in_i q_out in_q output_valid in_valid} {
  connect_bd_net [get_bd_pins DDC/$src] [get_bd_pins Channel_filter/$dst]
 }
@@ -81,17 +85,20 @@ connect_bd_net [get_bd_pins ADC_source_switch/clk128] [get_bd_pins SSB_demodulat
 foreach {src dst} {out_i in_i out_q in_q out_valid in_valid} {
  connect_bd_net [get_bd_pins Channel_filter/$src] [get_bd_pins SSB_demodulator/$dst]
 }
-foreach name {audio_enable lsb_mode pair_mode} {
+foreach name {audio_enable pair_mode} {
  connect_bd_net [get_bd_pins ADC_source_switch/$name] [get_bd_pins Snapshot_buffer/$name]
 }
-foreach {src dst} {usb_audio usb_audio lsb_audio lsb_audio out_valid audio_valid} {
+foreach {src dst} {audio_out audio_out out_valid audio_valid} {
  connect_bd_net [get_bd_pins SSB_demodulator/$src] [get_bd_pins Snapshot_buffer/$dst]
 }
+foreach {src dst} {clip pre_clip} { connect_bd_net [get_bd_pins DDC/$src] [get_bd_pins ADC_source_switch/$dst] }
+foreach {src dst} {clip post_clip} { connect_bd_net [get_bd_pins SSB_demodulator/$src] [get_bd_pins ADC_source_switch/$dst] }
+foreach {src dst} {audio_clip audio_clip} { connect_bd_net [get_bd_pins SSB_demodulator/$src] [get_bd_pins ADC_source_switch/$dst] }
 connect_bd_net [get_bd_pins ADC_source_switch/clk128] [get_bd_pins SSB_audio_stream/clk128]
 connect_bd_net [get_bd_pins Snapshot_buffer/bus_clk] [get_bd_pins SSB_audio_stream/bus_clk]
 connect_bd_net [get_bd_pins Snapshot_buffer/locked] [get_bd_pins SSB_audio_stream/locked]
-connect_bd_net [get_bd_pins ADC_source_switch/lsb_mode] [get_bd_pins SSB_audio_stream/lsb_mode]
-foreach {src dst} {usb_audio usb_audio lsb_audio lsb_audio out_valid audio_valid} {
+connect_bd_net [get_bd_pins ADC_source_switch/lsb_mode] [get_bd_pins SSB_demodulator/lsb_mode]
+foreach {src dst} {audio_out audio_out out_valid audio_valid} {
  connect_bd_net [get_bd_pins SSB_demodulator/$src] [get_bd_pins SSB_audio_stream/$dst]
 }
 foreach {name dir} {audio_data O audio_empty O audio_overflow O audio_open I audio_rden I} {
@@ -120,6 +127,10 @@ foreach name {audio_data audio_empty audio_overflow audio_open audio_rden} {
  connect_bd_net [get_bd_pins endpoints/$name] [get_bd_pins DDC_receiver/$name]
 }
 connect_bd_net [get_bd_pins endpoints/receiver_config] [get_bd_pins DDC_receiver/receiver_config]
+connect_bd_net [get_bd_pins DDC_receiver/ADC_source_switch/clip_flags] [get_bd_pins endpoints/clip_flags]
+foreach name {clip_count_req clip_count_select clip_count_ack clip_count_snapshot} {
+ connect_bd_net [get_bd_pins DDC_receiver/ADC_source_switch/$name] [get_bd_pins endpoints/$name]
+}
 foreach name {ft8_symbols ft8_commit ft8_ack} {
  connect_bd_net [get_bd_pins endpoints/$name] [get_bd_pins FT8_simulator/$name]
 }
@@ -150,6 +161,8 @@ if {[llength $cfg_segments] != 1} {error "Expected one core register segment; av
 assign_bd_address -offset 0x00000000 -range 64K -target_address_space [get_bd_addr_spaces xillybus_ip_0/xillybus_S_AXI] $cfg_segments
 group_bd_cells Xillybus [get_bd_cells {endpoints xillybus_ip_0 xillybus_lite_0}]
 group_bd_cells PS_system [get_bd_cells {processing_system7_0 processing_system7_0_axi_periph rst_processing_system7_0_100M xillyvga_0 xlconcat_0 gmii_to_rgmii_0 util_vector_logic_0 adc_clocks}]
+# The project-owned VGA IP declares and carries its FIFO dependency.
+source "$root/scripts/use_managed_vga_ip.tcl"
 validate_bd_design
 regenerate_bd_layout
 save_bd_design

@@ -31,17 +31,8 @@ reset_target all $bd
 generate_target all $bd
 set module_wrappers [get_files -all -quiet *vivado_system_ADC_source_switch_0.sv]
 if {[llength $module_wrappers]==0} {error "Missing generated ADC source module wrapper"}
-# The VGA FIFO is instantiated inside a vendor EDIF netlist, so explicitly
-# synthesize its IP; dependency discovery through a module reference misses it.
-set vga [get_ips vga_fifo]
-if {[get_property IS_LOCKED $vga]} {upgrade_ip $vga}
-set vga_xci [get_files -all -filter {NAME =~ *vga_fifo.xci}]
-set_property GENERATE_SYNTH_CHECKPOINT true $vga_xci
-generate_target all $vga_xci
-create_ip_run $vga_xci
-launch_runs vga_fifo_synth_1 -jobs 2
-wait_on_run vga_fifo_synth_1
-if {[get_property PROGRESS [get_runs vga_fifo_synth_1]] ne "100%"} {error "VGA FIFO synthesis failed"}
+# Register the project-owned VGA IP and its explicit FIFO dependency.
+source "$root/scripts/use_managed_vga_ip.tcl"
 update_compile_order -fileset sources_1
 launch_runs synth_1 -jobs 4
 wait_on_run synth_1
@@ -51,7 +42,7 @@ source "$root/scripts/check_bd_ddc_constraints.tcl"
 foreach pattern {*SSB_audio_stream*sopen_meta_reg/D *Xillybus*audio_overflow_meta_reg/D *Snapshot_buffer*pair_meta_reg/D} {
  if {[llength [get_pins -hierarchical -filter "NAME =~ $pattern"]]!=1} {error "Missing SSB CDC endpoint $pattern"}
 }
-set_property STEPS.OPT_DESIGN.TCL.PRE "$root/scripts/link_ssb_vga_fifo.tcl" [get_runs impl_1]
+set_property STEPS.OPT_DESIGN.TCL.PRE "$root/scripts/check_vga_fifo.tcl" [get_runs impl_1]
 launch_runs impl_1 -to_step write_bitstream -jobs 4
 wait_on_run impl_1
 if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} {error "Implementation failed"}

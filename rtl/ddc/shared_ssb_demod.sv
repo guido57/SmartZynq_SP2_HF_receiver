@@ -39,6 +39,7 @@ module shared_ssb_demod #(
  reg signed [41:0] product=0;
  reg signed [57:0] acc_q=0;
  reg signed [23:0] delayed_i=0;
+ reg signed [57:0] usb_sum=0,lsb_sum=0;
  wire signed [57:0] delayed_ext={{34{delayed_i[23]}},delayed_i};
  wire signed [57:0] hilbert_q=acc_q >>> 17;
  wire [RING_AW-1:0] read_slot=base-tap;
@@ -94,9 +95,17 @@ module shared_ssb_demod #(
    end
    5:begin
     // H has -j response at positive frequency: USB=I-H(Q), LSB=I+H(Q).
+    // Register the wide add/subtract before saturation. This splits the
+    // history-RAM-to-output path, which otherwise chains a 58-bit add and
+    // saturation comparison in one 128 MHz cycle.
+    usb_sum<=delayed_ext-hilbert_q;
+    lsb_sum<=delayed_ext+hilbert_q;
+    state<=6;
+   end
+   6:begin
     // Divide by two to preserve the I/Q envelope's amplitude.
-    usb_audio<=saturate24((delayed_ext-hilbert_q) >>> 1);
-    lsb_audio<=saturate24((delayed_ext+hilbert_q) >>> 1);
+    usb_audio<=saturate24(usb_sum >>> 1);
+    lsb_audio<=saturate24(lsb_sum >>> 1);
     out_channel<=active_channel;out_valid<=1;state<=0;
    end
    default:state<=0;

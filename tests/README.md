@@ -1,8 +1,11 @@
-# PL deployment tests
+# PC-side tests
 
 `test_deploy_sd.py` tests the PC-side deployment utility and its SSH helper,
 including backup verification, rollback and deployment locking. Hardware/SSH
 operations are mocked; running it does not modify an SD card.
+
+`test_receiver_8ch.py` also checks the retained eight-channel transport utility,
+including fragmented tagged audio and channel validation.
 
 Run from this repository root on Linux with Python 3:
 

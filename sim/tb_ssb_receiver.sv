@@ -4,12 +4,12 @@ module tb_ssb_receiver;
  always #3.90625 clk128=~clk128;
  always #5 bus_clk=~bus_clk;
  reg locked=0,stream_open=0,rden=0,config_toggle=0;
- reg [99:0] receiver_config={2'b00,48'd4398046511104,48'd4398046511104,2'b00};
+ reg [111:0] receiver_config={12'b0,2'b00,48'd4398046511104,48'd4398046511104,2'b00};
  reg signed[13:0] sample=0;reg sample_valid=0;
- real rf=1001000.0;integer sample_index=0;
+ real rf=1001000.0,amplitude=8000.0;integer sample_index=0;
  always @(negedge clk128)begin
   sample_valid=~sample_valid;
-  if(sample_valid)begin sample=$rtoi(8000.0*$sin(6.283185307179586*rf*sample_index/64000000.0));sample_index=sample_index+1;end
+  if(sample_valid)begin sample=$rtoi(amplitude*$sin(6.283185307179586*rf*sample_index/64000000.0));sample_index=sample_index+1;end
  end
  wire simulator_run,active_external;wire[47:0] simulator_phase;
  wire[31:0] data;wire empty,eof;
@@ -40,7 +40,7 @@ module tb_ssb_receiver;
    config_set(mode,hz);stream_open=1;sumsq=0;
    for(k=0;k<16;k=k+1)begin
     word_read(word);
-    if(word[31:24]!={8{word[23]}})$fatal(1,"Invalid mono audio sign extension");
+    if(word[31:16]!={16{word[15]}})$fatal(1,"Invalid mono audio sign extension");
     v=$signed(word);sumsq=sumsq+v*v;
     if(midframe && k==4)begin
      receiver_config[99:98]=3;config_toggle=~config_toggle;
@@ -48,7 +48,7 @@ module tb_ssb_receiver;
    end
    if(!eof)$fatal(1,"Mono audio EOF/word count mismatch");
    rms=$sqrt(sumsq/16);
-   if(wanted && (rms<2000 || rms>3500))$fatal(1,"Wanted SSB audio missing: mode=%d RMS=%f",mode,rms);
+   if(wanted && (rms<500 || rms>875))$fatal(1,"Wanted SSB audio missing: mode=%d RMS=%f",mode,rms);
    if(!wanted && rms>2.5)$fatal(1,"Wrong sideband leaks: mode=%d RMS=%f",mode,rms);
    $display("PASS RF SSB mode=%d RF=%d wanted=%d audio RMS=%f",mode,hz,wanted,rms);
    stream_open=0;repeat(30)@(negedge bus_clk);
@@ -68,6 +68,14 @@ module tb_ssb_receiver;
   config_set(1,1001000);stream_open=1;
   for(k=0;k<32;k=k+1)begin word_read(word);if(word[31:24]!={8{word[23]}})$fatal(1,"IQ sign extension changed");end
   if(!eof)$fatal(1,"IQ EOF/count mismatch");
+  stream_open=0;repeat(30)@(negedge bus_clk);
+  amplitude=1000.0; config_set(2,1001000);
+  @(negedge bus_clk);receiver_config[103:100]=1;receiver_config[107:104]=1;config_toggle=~config_toggle;
+  repeat(30)@(negedge bus_clk);stream_open=1;sumsq=0;
+  for(k=0;k<16;k=k+1)begin word_read(word);v=$signed(word);sumsq=sumsq+v*v;end
+  rms=$sqrt(sumsq/16);
+  if(rms<275 || rms>388)$fatal(1,"Gain stages did not produce x4 output: RMS=%f",rms);
+  $display("PASS: pre-DDC x2 and post-DDC x2 produce x4 USB audio RMS=%f",rms);
   $display("PASS: RF-to-USB/LSB, sign convention, mono stream, raw/IQ compatibility, deferred controls");
   test_passed=1;#1;$finish;
  end

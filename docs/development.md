@@ -2,13 +2,33 @@
 
 The receiver front end is a 64 MS/s NCO mixer and CIC followed by a 255-tap shared FIR. Its measured combined -3 dB width is about 6.7 kHz. The USB/LSB stage uses a 127-tap Hilbert filter and provides approximately 68–71 dB fixed-point image suppression around a 1 kHz test tone.
 
-The committed `hf_ssb_receiver` bitstream passed routed timing in Vivado 2026.1 with setup slack +0.232 ns and hold slack +0.024 ns. The current PS-upload version also passed focused XSim tests for all 79 FT8 symbols, frame timing, commit synchronization, acknowledgement, and message restart.
+The maintained design is `hf_ssb_receiver_16ch_pan`: sixteen independently
+tuned DDC frontends feed two shared FIR banks and two shared SSB demodulator
+banks. It includes tagged audio, snapshot capture and a 256 kHz panadapter.
+See its [project guide](../vivado/projects/hf_ssb_receiver_16ch_pan/README.md)
+for the clean-checkout build and previously recorded timing/resource results.
+Earlier single-channel and eight-channel projects are archived; their results
+do not establish the performance of the current design or PS decoder software.
 
-The design is presently one receiver channel. The production requirement is at
-least four simultaneous receiver slices and four independent FT8 decoders. The
-shared FIR and SSB engines were separately evaluated for eight tagged channels,
-but a four-DDC board image and four simultaneous decoder streams have not been
-built.
+Run the PC tests without hardware:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+With Vivado 2026.1 on PATH, run the multichannel behavioral checks from the
+repository root (the vector generators require Python 3 and NumPy):
+
+```bash
+vivado -mode batch -source scripts/run_ssb_8ch_sim.tcl
+vivado -mode batch -source scripts/run_dual_fir_sim.tcl
+vivado -mode batch -source scripts/run_dual_ssb_demod_sim.tcl
+```
+
+The eight-channel checks exercise each bank's pipeline, control, stream,
+frontends, registers and gains; the dual-bank checks cover the sixteen-channel
+shared FIR and demodulator composition. These simulations do not validate the
+proprietary VGA logic or replace implementation timing and board checks.
 
 Relevant simulations are in `sim/`, including `tb_ft8_ps_tones.sv` and `tb_ft8_ps_upload.sv`. Filter and SSB coefficient generators are in `scripts/`. Historical resource estimates and intermediate DDC work are preserved in `archive/docs/`.
 
