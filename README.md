@@ -1,12 +1,23 @@
-# SmartZynq SP2 HF receiver
+# SmartZynq SP2 multichannel FT8, WSPR and SSB receiver
 
 ## Overview
 
+**SmartZynq SP2 is now a multichannel HF receiver and FT8/WSPR decoding
+system, with SSB audio listening.** The FPGA provides sixteen independently
+tuned receive channels, while the companion Linux software handles decoding
+and the browser interface.
+
+The intended simultaneous operating configuration is **up to 10 FT8 channels,
+4 WSPR channels, and one SSB audio channel**. The FT8 and WSPR counts are
+provisional pending confirmation of the software limits and sustained decoding
+performance on the board; sixteen FPGA channels alone do not establish the
+simultaneous decoder capacity.
+
 - This repository contains the programmable-logic designs for an HF receiver on the HelloFPGA SmartZynq SP2 V1.3B.
 It retains the vendor Xillinux platform, including HDMI, Ethernet, SSH and Xillybus.
-- The supported designs cover a vendor-compatible board test, ADC capture, and the HF SSB receiver.
+- The supported designs cover a vendor-compatible board test, ADC capture, and the sixteen-channel HF receiver.
 - The ready-to-run SD image combines the tested PL boot files with the receiver software for an immediate demonstration.
-- The companion [sz_hf_rx](https://github.com/guido57/sz_hf_rx) repository provides the A9 FT8 decoder and Linux utilities.
+- The companion [sz_hf_rx](https://github.com/guido57/sz_hf_rx) repository provides the ARM Cortex-A9 decoding software, receiver web interface and Linux utilities.
 
 
 ## Hardware
